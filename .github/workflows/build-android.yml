@@ -1,0 +1,57 @@
+
+name: WILDLAND Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '*.zip'
+      - '.github/workflows/build-android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
+      - name: Extract ZIP automatically
+        run: |
+          mkdir extracted
+          ZIP=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ZIP archive not found"
+            exit 1
+          fi
+          unzip -q "$ZIP" -d extracted
+
+      - name: Find Unity project
+        run: |
+          PROJECT=$(find extracted -name ProjectVersion.txt -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "Unity project not found inside ZIP"
+            exit 1
+          fi
+          echo "PROJECT_PATH=$PROJECT" >> $GITHUB_ENV
+
+      - name: Build APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: Android
+          buildName: WILDLAND
+          buildsPath: build
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WILDLAND-APK
+          path: build/**/*.apk
