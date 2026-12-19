@@ -13,30 +13,24 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
-
-      - name: Extract ZIP automatically
+      - name: Extract ZIP
         run: |
           mkdir extracted
           ZIP=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "ZIP archive not found"
-            exit 1
-          fi
+          test -n "$ZIP" || { echo "ZIP not found"; exit 1; }
           unzip -q "$ZIP" -d extracted
 
-      - name: Find Unity project
+      - name: Detect Unity project
         run: |
-          PROJECT=$(find extracted -name ProjectVersion.txt -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT" ]; then
-            echo "Unity project not found inside ZIP"
-            exit 1
-          fi
-          echo "PROJECT_PATH=$PROJECT" >> $GITHUB_ENV
+          PROJECT=$(find "$GITHUB_WORKSPACE/extracted" -type f -name ProjectVersion.txt -printf '%h/../\n' | head -n 1)
+          test -n "$PROJECT" || { echo "Unity project not found inside ZIP"; exit 1; }
+          PROJECT=$(realpath "$PROJECT")
+          echo "Found project: $PROJECT"
+          test -d "$PROJECT/Assets"
+          test -d "$PROJECT/Packages"
+          echo "PROJECT_PATH=$PROJECT" >> "$GITHUB_ENV"
 
       - name: Build APK
         uses: game-ci/unity-builder@v4
